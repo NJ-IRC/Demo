@@ -1,0 +1,57 @@
+name: Power Automate Integration Demo
+
+# ── Trigger 1: Manual test from GitHub UI ─────────────────────────────────────
+on:
+  workflow_dispatch:
+    inputs:
+      payload:
+        description: 'JSON payload from Power Automate (or manual test)'
+        required: false
+        default: '{"triggered_by": "manual test", "threshold": 1000}'
+
+  # ── Trigger 2: External call from Power Automate via repository_dispatch ─────
+  repository_dispatch:
+    types: [power-automate-trigger]
+
+jobs:
+  run-demo:
+    runs-on: ubuntu-latest
+
+    steps:
+      # 1. Check out the repo
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      # 2. Set up Python
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      # 3. Resolve payload
+      #    - workflow_dispatch: uses the 'payload' input directly
+      #    - repository_dispatch: Power Automate sends data in event.client_payload
+      - name: Resolve payload
+        id: resolve
+        run: |
+          if [ "${{ github.event_name }}" = "repository_dispatch" ]; then
+            echo "PAYLOAD=${{ toJson(github.event.client_payload) }}" >> $GITHUB_ENV
+          else
+            echo "PAYLOAD=${{ github.event.inputs.payload }}" >> $GITHUB_ENV
+          fi
+
+      # 4. Run the Python script
+      - name: Run process.py
+        run: python scripts/process.py
+
+      # 5. Upload result.json as artifact (Power Automate can download via GitHub API)
+      - name: Upload result artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: power-automate-result
+          path: result.json
+          retention-days: 7
+
+      # 6. Print result for logs
+      - name: Show result
+        run: cat result.json
