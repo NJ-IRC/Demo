@@ -18,7 +18,7 @@ import datetime
 # ── Read payload from environment (set by GitHub Actions) ─────────────────────
 raw = os.environ.get("PAYLOAD", "{}")
 try:
-    payload = json.loads(raw)
+    payload = json.loads(raw) if raw and raw != "null" else {}
 except json.JSONDecodeError:
     payload = {}
 
